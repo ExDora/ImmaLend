@@ -18,34 +18,47 @@
                 <p class="text-blue-950/70 mt-1 mb-8">A list of all the items you have previously borrowed.</p>
 
                 <!-- Filters -->
-                <div class="flex flex-wrap items-center gap-4 mb-6">
-                    <select
+                <form method="GET" action="{{ route('lendings.userhistory') }}"
+                    class="flex flex-wrap items-center gap-4 mb-6">
+
+                    <select name="status" onchange="this.form.submit()"
                         class="rounded-xl border border-gray-300 px-4 py-3 text-blue-950/60 min-w-[200px] focus:outline-none focus:ring-2 focus:ring-blue-900/30">
-                        <option>All statuses</option>
-                        <option>Completed</option>
-                        <option>Overdue</option>
-                        <option>Cancelled</option>
+                        <option value="">All Statuses</option>
+                        <option value="completed" @selected(request('status') === 'completed')>Completed</option>
+                        <option value="overdue" @selected(request('status') === 'overdue')>Overdue</option>
+                        <option value="cancelled" @selected(request('status') === 'cancelled')>Cancelled</option>
+                        <option value="rejected" @selected(request('status') === 'rejected')>Rejected</option>
                     </select>
+
                     <div class="relative w-80">
-                        <input type="text" value="01/01/2026 - 01/05/2026" readonly
+                        <input type="text" name="date" value="{{ request('date') }}" placeholder="Select date range"
+                            data-datepicker data-mode="range" data-autosubmit
                             class="w-full rounded-xl border border-gray-300 pl-4 pr-11 py-3 text-blue-950/60 focus:outline-none focus:ring-2 focus:ring-blue-900/30">
-                        <svg class="w-5 h-5 text-blue-950/50 absolute right-4 top-1/2 -translate-y-1/2" fill="none"
-                            stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <svg class="w-5 h-5 text-blue-950/50 absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                            fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                             <rect x="3" y="4" width="18" height="18" rx="2" stroke-linecap="round"
                                 stroke-linejoin="round" />
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M8 2v4M16 2v4" />
                         </svg>
                     </div>
+
                     <div class="relative flex-1 min-w-[220px]">
-                        <input type="text" placeholder="Search items"
+                        <input type="text" name="search" value="{{ request('search') }}" placeholder="Search items"
                             class="w-full rounded-xl border border-gray-300 pl-4 pr-11 py-3 text-blue-950 placeholder-blue-950/40 focus:outline-none focus:ring-2 focus:ring-blue-900/30">
-                        <svg class="w-5 h-5 text-blue-950/50 absolute right-4 top-1/2 -translate-y-1/2" fill="none"
-                            stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <circle cx="11" cy="11" r="7" />
-                            <path stroke-linecap="round" d="M21 21l-4.35-4.35" />
-                        </svg>
+                        <button type="submit" class="absolute right-4 top-1/2 -translate-y-1/2" aria-label="Search">
+                            <svg class="w-5 h-5 text-blue-950/50" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <circle cx="11" cy="11" r="7" />
+                                <path stroke-linecap="round" d="M21 21l-4.35-4.35" />
+                            </svg>
+                        </button>
                     </div>
-                </div>
+
+                    @if (request()->hasAny(['status', 'date', 'search']))
+                        <a href="{{ route('lendings.userhistory') }}"
+                            class="text-sm font-semibold text-blue-950/70 hover:text-blue-950 underline">Reset</a>
+                    @endif
+                </form>
 
                 <!-- Table -->
                 <div class="border border-gray-200 rounded-2xl overflow-hidden">
@@ -61,201 +74,82 @@
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-gray-100">
-
-                            <tr>
-                                <td class="px-6 py-4 text-blue-950">1</td>
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <img src="{{ asset('images/items/Keyboard Logitech K120.jpg') }}" alt="Keyboard Logitech" class="w-10 h-10 rounded-lg">
-                                        <div>
-                                            <p class="text-blue-950">Keyboard L...</p>
-                                            <p class="text-sm text-blue-950/60">TEK-005</p>
+                            @forelse ($lendings as $lending)
+                                @php
+                                    $status = $lending->displayStatus();
+                                    $badge = match ($status) {
+                                        'Completed' => 'bg-green-100 text-green-700',
+                                        'Overdue' => 'bg-amber-100 text-amber-700',
+                                        'Cancelled', 'Rejected' => 'bg-red-100 text-red-700',
+                                        default => 'bg-slate-100 text-slate-600',
+                                    };
+                                @endphp
+                                <tr>
+                                    <td class="px-6 py-4 text-blue-950">{{ $lendings->firstItem() + $loop->index }}</td>
+                                    <td class="px-6 py-4">
+                                        <div class="flex items-center gap-3">
+                                            <div class="w-10 h-10 rounded-lg bg-slate-100 shrink-0 overflow-hidden">
+                                                @if ($lending->item->imageUrl())
+                                                    <img src="{{ $lending->item->imageUrl() }}" alt="{{ $lending->item->name }}"
+                                                        class="w-full h-full object-cover">
+                                                @endif
+                                            </div>
+                                            <div>
+                                                <p class="text-blue-950">
+                                                    {{ \Illuminate\Support\Str::limit($lending->item->name, 14) }}</p>
+                                                <p class="text-sm text-blue-950/60">{{ $lending->item->code }}</p>
+                                            </div>
                                         </div>
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>10:00</td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>15:00</td>
-                                <td class="px-6 py-4">
-                                    <span
-                                        class="inline-block bg-green-100 text-green-700 text-sm font-medium px-3 py-1 rounded-lg">Completed</span>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <button
-                                        class="flex items-center gap-1 border border-gray-300 text-blue-950 text-sm rounded-lg px-3 py-2">👁
-                                        View Details</button>
-                                </td>
-                            </tr>
-
-                            <tr>
-                                <td class="px-6 py-4 text-blue-950">2</td>
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <img src="{{ asset('images/items/Monitor LG 24 Inch.jpg') }}" alt="Monitor LG" class="w-10 h-10 rounded-lg">
-                                        <div>
-                                            <p class="text-blue-950">Monitor LG...</p>
-                                            <p class="text-sm text-blue-950/60">TEK-004</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>10:00</td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>15:00</td>
-                                <td class="px-6 py-4">
-                                    <span
-                                        class="inline-block bg-green-100 text-green-700 text-sm font-medium px-3 py-1 rounded-lg">Completed</span>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <button
-                                        class="flex items-center gap-1 border border-gray-300 text-blue-950 text-sm rounded-lg px-3 py-2">👁
-                                        View Details</button>
-                                </td>
-                            </tr>
-
-                            <tr>
-                                <td class="px-6 py-4 text-blue-950">3</td>
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <img src="{{ asset('images/items/Epson EB X05 Projector.jpg') }}" alt="Epson EB X55" class="w-10 h-10 rounded-lg">
-                                        <div>
-                                            <p class="text-blue-950">Epson EB X...</p>
-                                            <p class="text-sm text-blue-950/60">TEK-006</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>10:00</td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>15:00</td>
-                                <td class="px-6 py-4">
-                                    <span
-                                        class="inline-block bg-green-100 text-green-700 text-sm font-medium px-3 py-1 rounded-lg">Completed</span>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <button
-                                        class="flex items-center gap-1 border border-gray-300 text-blue-950 text-sm rounded-lg px-3 py-2">👁
-                                        View Details</button>
-                                </td>
-                            </tr>
-
-                            <tr>
-                                <td class="px-6 py-4 text-blue-950">4</td>
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <img src="{{ asset('images/items/Nikon coolpix P1100.png') }}" alt="Nikon Coolpix P1100" class="w-10 h-10 rounded-lg">
-                                        <div>
-                                            <p class="text-blue-950">Nikon coolp...</p>
-                                            <p class="text-sm text-blue-950/60">TEK-010</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>10:00</td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>15:00</td>
-                                <td class="px-6 py-4">
-                                    <span
-                                        class="inline-block bg-orange-100 text-orange-600 text-sm font-medium px-3 py-1 rounded-lg">Overdue</span>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <button
-                                        class="flex items-center gap-1 border border-gray-300 text-blue-950 text-sm rounded-lg px-3 py-2">👁
-                                        View Details</button>
-                                </td>
-                            </tr>
-
-                            <tr>
-                                <td class="px-6 py-4 text-blue-950">5</td>
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <img src="{{ asset('images/items/Acoustic Guitar.jpg') }}" alt="Acoustic Guitar" class="w-10 h-10 rounded-lg">
-                                        <div>
-                                            <p class="text-blue-950">Acoustic G...</p>
-                                            <p class="text-sm text-blue-950/60">MUS-001</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>10:00</td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>15:00</td>
-                                <td class="px-6 py-4">
-                                    <span
-                                        class="inline-block bg-green-100 text-green-700 text-sm font-medium px-3 py-1 rounded-lg">Completed</span>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <button
-                                        class="flex items-center gap-1 border border-gray-300 text-blue-950 text-sm rounded-lg px-3 py-2">👁
-                                        View Details</button>
-                                </td>
-                            </tr>
-
-                            <tr>
-                                <td class="px-6 py-4 text-blue-950">6</td>
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <img src="{{ asset('images/rooms/Aula Tiranus 6.jpeg') }}" alt="Aula Tiranus" class="w-10 h-10 rounded-lg">
-                                        <div>
-                                            <p class="text-blue-950">Aula Tiranu...</p>
-                                            <p class="text-sm text-blue-950/60">RM-003</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>10:00</td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>15:00</td>
-                                <td class="px-6 py-4">
-                                    <span
-                                        class="inline-block bg-green-100 text-green-700 text-sm font-medium px-3 py-1 rounded-lg">Completed</span>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <button
-                                        class="flex items-center gap-1 border border-gray-300 text-blue-950 text-sm rounded-lg px-3 py-2">👁
-                                        View Details</button>
-                                </td>
-                            </tr>
-
-                            <tr>
-                                <td class="px-6 py-4 text-blue-950">7</td>
-                                <td class="px-6 py-4">
-                                    <div class="flex items-center gap-3">
-                                        <img src="{{ asset('images/items/Cajon Meinl Headliner.png') }}" alt="Cajon Meinl Headliner" class="w-10 h-10 rounded-lg">
-                                        <div>
-                                            <p class="text-blue-950">Cajon Meinl...</p>
-                                            <p class="text-sm text-blue-950/60">MUS-005</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>10:00</td>
-                                <td class="px-6 py-4 text-blue-950">May 17, 2026<br>15:00</td>
-                                <td class="px-6 py-4">
-                                    <span
-                                        class="inline-block bg-red-100 text-red-600 text-sm font-medium px-3 py-1 rounded-lg">Cancelled</span>
-                                </td>
-                                <td class="px-6 py-4">
-                                    <button
-                                        class="flex items-center gap-1 border border-gray-300 text-blue-950 text-sm rounded-lg px-3 py-2">👁
-                                        View Details</button>
-                                </td>
-                            </tr>
-
+                                    </td>
+                                    <td class="px-6 py-4 text-blue-950">
+                                        {{ $lending->borrow_at->format('M d, Y') }}<br>{{ $lending->borrow_at->format('H:i') }}
+                                    </td>
+                                    <td class="px-6 py-4 text-blue-950">
+                                        {{ $lending->return_at->format('M d, Y') }}<br>{{ $lending->return_at->format('H:i') }}
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <span
+                                            class="inline-block {{ $badge }} text-sm font-medium px-3 py-1 rounded-lg">{{ $status }}</span>
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <button type="button"
+                                            onclick="document.getElementById('modal-details-{{ $lending->id }}').showModal()"
+                                            class="flex items-center gap-2 border border-gray-300 text-blue-950 text-sm rounded-lg px-3 py-2 whitespace-nowrap hover:bg-gray-50">
+                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2"
+                                                viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                    d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                            </svg>
+                                            View Details
+                                        </button>
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr>
+                                    <td colspan="6" class="px-6 py-10 text-center text-blue-950/50">
+                                        No borrowing history found.
+                                    </td>
+                                </tr>
+                            @endforelse
                         </tbody>
                     </table>
                 </div>
 
                 <!-- Pagination -->
-                <div class="flex items-center justify-center gap-2 mt-8">
-                    <button
-                        class="w-10 h-10 rounded-lg border border-gray-300 flex items-center justify-center text-blue-950">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
-                        </svg>
-                    </button>
-                    <button class="w-10 h-10 rounded-lg bg-blue-950 text-white font-medium">1</button>
-                    <button class="w-10 h-10 rounded-lg text-blue-950 font-medium hover:bg-gray-100">2</button>
-                    <button class="w-10 h-10 rounded-lg text-blue-950 font-medium hover:bg-gray-100">3</button>
-                    <button class="w-10 h-10 rounded-lg text-blue-950 font-medium hover:bg-gray-100">4</button>
-                    <button class="w-10 h-10 rounded-lg text-blue-950 font-medium hover:bg-gray-100">5</button>
-                    <button
-                        class="w-10 h-10 rounded-lg border border-gray-300 flex items-center justify-center text-blue-950">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
-                        </svg>
-                    </button>
+                <div class="mt-8">
+                    {{ $lendings->links() }}
                 </div>
 
             </main>
         </div>
     </div>
+
+    <!-- Pop-up Borrowing Details -->
+    @foreach ($lendings as $lending)
+        @include('partials.lending-details', ['lending' => $lending])
+    @endforeach
+
+    @include('partials.datepicker-assets')
 @endsection

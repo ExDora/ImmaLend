@@ -6,13 +6,17 @@
             </svg>
         </button>
         <div>
-            <p class="text-sm font-semibold text-slate-800">Welcome!</p>
-            <p class="text-xs text-slate-500">Find the items you're looking for.</p>
+            @php($isAdmin = auth()->user()?->isAdmin())
+            <p class="text-sm font-semibold text-slate-800">{{ $isAdmin ? 'Welcome, Admin' : 'Welcome!' }}</p>
+            <p class="text-xs text-slate-500">
+                {{ $isAdmin ? 'Manage all school lending history here.' : "Find the items you're looking for." }}
+            </p>
         </div>
     </div>
     <div class="w-9 h-9 rounded-full bg-[#173863] flex items-center justify-center text-white shadow-sm">
         <a href="{{ route('profile') }}">
-            <img src="{{ asset('images/user/image.png') }}" alt="User Profile" class="w-9 h-9 object-cover rounded-full">
+            <img src="{{ asset('images/user/image.png') }}" alt="User Profile"
+                class="w-9 h-9 object-cover rounded-full">
         </a>
     </div>
 </header>

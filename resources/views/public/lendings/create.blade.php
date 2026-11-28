@@ -61,7 +61,8 @@
                                 </p>
                                 <p><span class="font-semibold text-[#082B6D]">Location:</span> {{ $item->location }}</p>
                                 <p><span class="font-semibold text-[#082B6D]">Condition:</span>
-                                    {{ ucfirst($item->condition) }}</p>
+                                    {{ ucfirst($item->condition) }}
+                                </p>
                             </div>
 
                             @if ($item->specifications)
@@ -180,9 +181,8 @@
                                         </svg>
                                         Borrowing Date
                                     </label>
-                                    <input type="date" id="borrow_date" name="borrow_date" required
-                                        min="{{ now()->toDateString() }}" value="{{ old('borrow_date') }}"
-                                        placeholder="Choose the date here"
+                                    <input type="text" id="borrow_date" name="borrow_date" data-datepicker data-min="today"
+                                        value="{{ old('borrow_date') }}" placeholder="Choose the date here"
                                         class="w-full bg-white border border-[#B6B6B6] rounded-xl px-4 py-3 text-sm text-slate-500 outline-none focus:border-[#082B6D]">
                                 </div>
                                 <div>
@@ -195,10 +195,49 @@
                                         </svg>
                                         Returning Date
                                     </label>
-                                    <input type="date" id="return_date" name="return_date" required
-                                        min="{{ now()->toDateString() }}" value="{{ old('return_date') }}"
+                                    <input type="text" id="return_date" name="return_date" data-datepicker data-min="today"
+                                        data-min-from="borrow_date" value="{{ old('return_date') }}"
                                         placeholder="Choose the date here"
                                         class="w-full bg-white border border-[#B6B6B6] rounded-xl px-4 py-3 text-sm text-slate-500 outline-none focus:border-[#082B6D]">
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                                <div>
+                                    <label for="borrow_time"
+                                        class="flex items-center gap-2 text-sm font-semibold text-[#082B6D] mb-2">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                                            stroke-width="1.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        Borrowing Time
+                                    </label>
+                                    <select id="borrow_time" name="borrow_time"
+                                        class="w-full bg-white border border-[#B6B6B6] rounded-xl px-4 py-3 text-sm text-slate-700 outline-none focus:border-[#082B6D]">
+                                        @foreach ($timeSlots as $slot)
+                                            <option value="{{ $slot }}" @selected(old('borrow_time', '07:00') === $slot)>
+                                                {{ $slot }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label for="return_time"
+                                        class="flex items-center gap-2 text-sm font-semibold text-[#082B6D] mb-2">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                                            stroke-width="1.8">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        Returning Time
+                                    </label>
+                                    <select id="return_time" name="return_time"
+                                        class="w-full bg-white border border-[#B6B6B6] rounded-xl px-4 py-3 text-sm text-slate-700 outline-none focus:border-[#082B6D]">
+                                        @foreach ($timeSlots as $slot)
+                                            <option value="{{ $slot }}" @selected(old('return_time', '15:00') === $slot)>
+                                                {{ $slot }}</option>
+                                        @endforeach
+                                    </select>
                                 </div>
                             </div>
 
@@ -248,4 +287,6 @@
             });
         });
     </script>
+
+    @include('partials.datepicker-assets')
 @endsection
