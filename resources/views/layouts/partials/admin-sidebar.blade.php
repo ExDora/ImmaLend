@@ -20,12 +20,29 @@
         <!-- Inventory -->
         <a href="{{ route('inventory') }}"
             class="flex items-center gap-3 px-4 py-2.5 rounded-xl transition
-                {{ request()->routeIs('inventory') || request()->routeIs('items.*') ? 'bg-[#0B3478] text-white' : 'text-[#0B3478] hover:bg-white/60' }}">
+                {{ request()->routeIs('inventory', 'items.create', 'items.edit') ? 'bg-[#0B3478] text-white' : 'text-[#0B3478] hover:bg-white/60' }}">
             <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                 <path stroke-linecap="round" stroke-linejoin="round"
                     d="M4 6h16M4 12h16M4 18h16M8 6v.01M8 12v.01M8 18v.01" />
             </svg>
             <span class="text-sm font-medium">Inventory</span>
+        </a>
+
+
+        <!-- Item Requests (permintaan barang baru dari user) -->
+        @php($pendingItemRequests = \App\Models\ItemRequest::where('status', 'pending')->count())
+        <a href="{{ route('admin.item-requests') }}"
+            class="flex items-center gap-3 px-4 py-2.5 rounded-xl transition
+                {{ request()->routeIs('admin.item-requests') ? 'bg-[#0B3478] text-white' : 'text-[#0B3478] hover:bg-white/60' }}">
+            <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                    d="M20.25 7.5l-8.25-4.5L3.75 7.5m16.5 0l-8.25 4.5m8.25-4.5v9l-8.25 4.5m-8.25-13.5l8.25 4.5m-8.25-4.5v9l8.25 4.5m0-9v9" />
+            </svg>
+            <span class="text-sm font-medium">Item Requests</span>
+            @if ($pendingItemRequests > 0)
+                <span
+                    class="ml-auto bg-red-500 text-white text-[11px] font-semibold rounded-full min-w-5 h-5 px-1.5 flex items-center justify-center">{{ $pendingItemRequests }}</span>
+            @endif
         </a>
 
 
@@ -54,8 +71,10 @@
         </a>
 
 
-        <!-- Borrowing History (route belum dibuat, sementara "#") -->
-        <a href="{{ route('lendings.adminhistory') }}" class="flex items-center gap-3 px-4 py-2.5 rounded-xl transition text-[#0B3478] hover:bg-white/60">
+        <!-- Borrowing History -->
+        <a href="{{ route('lendings.adminhistory') }}"
+            class="flex items-center gap-3 px-4 py-2.5 rounded-xl transition
+                {{ request()->routeIs('lendings.adminhistory') ? 'bg-[#0B3478] text-white' : 'text-[#0B3478] hover:bg-white/60' }}">
             <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6l4 2" />
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 4.5 3.5 7M3.5 7H7M3.5 7a9 9 0 1 1-1 6" />

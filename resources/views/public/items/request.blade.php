@@ -25,13 +25,15 @@
                         @csrf
 
                         @if (session('success'))
-                            <div class="bg-green-50 border border-green-200 text-green-700 text-xs font-semibold rounded-xl px-4 py-3">
+                            <div
+                                class="bg-green-50 border border-green-200 text-green-700 text-xs font-semibold rounded-xl px-4 py-3">
                                 {{ session('success') }}
                             </div>
                         @endif
 
                         @if ($errors->any())
-                            <div class="bg-red-50 border border-red-200 text-red-600 text-xs font-semibold rounded-xl px-4 py-3">
+                            <div
+                                class="bg-red-50 border border-red-200 text-red-600 text-xs font-semibold rounded-xl px-4 py-3">
                                 <ul class="list-disc list-inside space-y-1">
                                     @foreach ($errors->all() as $error)
                                         <li>{{ $error }}</li>
@@ -73,10 +75,43 @@
                                 <input type="text" name="item_name" placeholder="Type the name of the item here"
                                     class="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-xs text-gray-700 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-[#0B3478]/20 focus:border-[#0B3478] transition">
                             </div>
-                            <div>
+                            <div class="relative" id="category-field">
                                 <label class="block text-xs font-bold text-gray-800 mb-2">Category</label>
-                                <input type="text" name="category" placeholder="Choose or add category here"
+                                <input type="text" id="category-input" name="category" autocomplete="off"
+                                    value="{{ old('category') }}" placeholder="Choose or add category here"
                                     class="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-xs text-gray-700 placeholder-gray-300 focus:outline-none focus:ring-2 focus:ring-[#0B3478]/20 focus:border-[#0B3478] transition">
+
+                                <!-- Pop-up pilihan kategori (desain: Group 44) -->
+                                <div id="category-menu"
+                                    class="hidden absolute left-0 right-0 top-full mt-2 z-20 bg-white border-4 border-slate-200 rounded-2xl shadow-lg p-3 space-y-2">
+                                    <button type="button" data-category="Technology"
+                                        class="category-option w-full flex items-center justify-center gap-3 rounded-xl border-2 border-slate-200 py-3 text-sm font-semibold text-slate-800">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                                            stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M9 17.25v1.007a3 3 0 01-.879 2.122L7.5 21h9l-.621-.621A3 3 0 0115 18.129V17.25m6-12v9.75a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 15V5.25m18 0A2.25 2.25 0 0018.75 3H5.25A2.25 2.25 0 003 5.25m18 0V12a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 12V5.25" />
+                                        </svg>
+                                        Technology
+                                    </button>
+                                    <button type="button" data-category="Facilities"
+                                        class="category-option w-full flex items-center justify-center gap-3 rounded-xl border-2 border-slate-200 py-3 text-sm font-semibold text-slate-800">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                                            stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M15.75 5.25a3 3 0 013 3m3 0a6 6 0 01-7.029 5.912c-.563-.097-1.159.026-1.563.43L10.5 17.25H8.25v2.25H6v2.25H2.25v-2.818c0-.597.237-1.17.659-1.591l6.499-6.499c.404-.404.527-1 .43-1.563A6 6 0 1121.75 8.25z" />
+                                        </svg>
+                                        Facilities
+                                    </button>
+                                    <button type="button" data-category="Music"
+                                        class="category-option w-full flex items-center justify-center gap-3 rounded-xl border-2 border-slate-200 py-3 text-sm font-semibold text-slate-800">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                                            stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M9 9l10.5-3v11.25M9 9v10.5m0-10.5L19.5 6M6 19.5a3 3 0 100-6 3 3 0 000 6zm10.5 3a3 3 0 100-6 3 3 0 000 6z" />
+                                        </svg>
+                                        Music
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -170,4 +205,41 @@
             </div>
         </main>
     </div>
+
+    <script>
+        // Pop-up kategori: klik kolom untuk memilih, atau tetap bisa mengetik kategori baru.
+        (function () {
+            const input = document.getElementById('category-input');
+            const menu = document.getElementById('category-menu');
+            const field = document.getElementById('category-field');
+            const options = menu.querySelectorAll('.category-option');
+
+            function highlight() {
+                options.forEach(function (option) {
+                    const active = option.dataset.category.toLowerCase() === input.value.trim().toLowerCase();
+
+                    option.classList.toggle('bg-[#082B6D]', active);
+                    option.classList.toggle('text-white', active);
+                    option.classList.toggle('text-slate-800', !active);
+                });
+            }
+
+            input.addEventListener('focus', function () { highlight(); menu.classList.remove('hidden'); });
+            input.addEventListener('input', highlight);
+
+            options.forEach(function (option) {
+                option.addEventListener('click', function () {
+                    input.value = option.dataset.category;
+                    highlight();
+                    menu.classList.add('hidden');
+                });
+            });
+
+            document.addEventListener('click', function (event) {
+                if (!field.contains(event.target)) {
+                    menu.classList.add('hidden');
+                }
+            });
+        })();
+    </script>
 @endsection

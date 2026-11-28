@@ -3,19 +3,17 @@
 namespace App\Http\Controllers;
 
 
+use App\Models\Category;
 use App\Models\Item;
 use Illuminate\Http\Request;
 use App\Models\Lending;
 use App\Enums\LendingStatus;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class LendingController extends Controller
 {
-    // Form hanya meminta tanggal, jadi jam pinjam dan kembali memakai jam standar sekolah.
-    private const PICKUP_TIME = '07:00';
-    private const RETURN_TIME = '15:00';
-
     /**
      * Daftar peminjaman milik user yang login (tab: current, upcoming, pending).
      */
@@ -25,20 +23,20 @@ class LendingController extends Controller
         $tab = $request->query('tab', 'current');
 
         $counts = [
-            'current'  => $this->tabQuery($userId, 'current')->count(),
+            'current' => $this->tabQuery($userId, 'current')->count(),
             'upcoming' => $this->tabQuery($userId, 'upcoming')->count(),
-            'pending'  => $this->tabQuery($userId, 'pending')->count(),
+            'pending' => $this->tabQuery($userId, 'pending')->count(),
         ];
 
         $lendings = $this->tabQuery($userId, $tab)
-            ->with('item')
+            ->with('item.category')
             ->latest('borrow_at')
             ->get();
 
         return view('public.lendings.index', [
-            'title'     => 'ImmaLend - My Borrowings',
-            'lendings'  => $lendings,
-            'counts'    => $counts,
+            'title' => 'ImmaLend - My Borrowings',
+            'lendings' => $lendings,
+            'counts' => $counts,
             'activeTab' => $tab,
         ]);
     }
@@ -55,10 +53,10 @@ class LendingController extends Controller
 
         return match ($tab) {
             'upcoming' => $query->where('status', LendingStatus::Approved)
-                                ->where('borrow_at', '>', now()),
-            'pending'  => $query->where('status', LendingStatus::Pending),
-            default    => $query->whereIn('status', [LendingStatus::Approved, LendingStatus::ReturnRequested])
-                                ->where('borrow_at', '<=', now()),
+                ->where('borrow_at', '>', now()),
+            'pending' => $query->where('status', LendingStatus::Pending),
+            default => $query->whereIn('status', [LendingStatus::Approved, LendingStatus::ReturnRequested])
+                ->where('borrow_at', '<=', now()),
         };
     }
 
@@ -67,7 +65,7 @@ class LendingController extends Controller
         // Tab: pending (default), approved, rejected
         $tab = $request->query('status', 'pending');
 
-        if (! in_array($tab, ['pending', 'approved', 'rejected'], true)) {
+        if (!in_array($tab, ['pending', 'approved', 'rejected'], true)) {
             $tab = 'pending';
         }
 
@@ -82,13 +80,19 @@ class LendingController extends Controller
         };
 
         $search = trim((string) $request->query('search', ''));
+        $date = $this->parseDate($request->query('date'));
 
-        $lendings = Lending::with(['user' => fn ($query) => $query->withTrashed(), 'item'])
+        $lendings = Lending::with(['user' => fn($query) => $query->withTrashed(), 'item'])
             ->whereIn('status', $statuses)
+            ->when($request->filled('category'), fn($query) => $query->whereHas(
+                'item.category',
+                fn($category) => $category->where('name', $request->query('category'))
+            ))
+            ->when($date, fn($query) => $query->whereDate('borrow_at', $date->toDateString()))
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
-                    $q->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('item', fn ($i) => $i
+                    $q->whereHas('user', fn($u) => $u->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('item', fn($i) => $i
                             ->where('name', 'like', "%{$search}%")
                             ->orWhere('code', 'like', "%{$search}%"));
                 });
@@ -102,6 +106,7 @@ class LendingController extends Controller
             'lendings' => $lendings,
             'tab' => $tab,
             'pendingCount' => Lending::where('status', LendingStatus::Pending->value)->count(),
+            'categories' => Category::orderBy('name')->get(),
         ]);
     }
 
@@ -125,6 +130,7 @@ class LendingController extends Controller
         return view('public.lendings.create', [
             'title' => 'ImmaLend - Borrow Item',
             'item' => $item,
+            'timeSlots' => $this->timeSlots(),
         ]);
     }
 
@@ -137,9 +143,26 @@ class LendingController extends Controller
             'item_id' => ['required', 'exists:items,id'],
             'amount' => ['required', 'integer', 'min:1'],
             'borrow_date' => ['required', 'date', 'after_or_equal:today'],
+            'borrow_time' => ['required', Rule::in($this->timeSlots())],
             'return_date' => ['required', 'date', 'after_or_equal:borrow_date'],
+            'return_time' => ['required', Rule::in($this->timeSlots())],
             'reason' => ['required', 'string', 'max:500'],
         ]);
+
+        $borrowAt = Carbon::parse($validated['borrow_date'])->setTimeFromTimeString($validated['borrow_time']);
+        $returnAt = Carbon::parse($validated['return_date'])->setTimeFromTimeString($validated['return_time']);
+
+        if ($borrowAt->lt(now())) {
+            throw ValidationException::withMessages([
+                'borrow_time' => 'The borrowing time cannot be in the past.',
+            ]);
+        }
+
+        if ($returnAt->lte($borrowAt)) {
+            throw ValidationException::withMessages([
+                'return_time' => 'The return time must be after the borrowing time.',
+            ]);
+        }
 
         $item = Item::findOrFail($validated['item_id']);
 
@@ -153,8 +176,8 @@ class LendingController extends Controller
             'user_id' => $request->user()->id,
             'item_id' => $item->id,
             'amount' => $validated['amount'],
-            'borrow_at' => Carbon::parse($validated['borrow_date'])->setTimeFromTimeString(self::PICKUP_TIME),
-            'return_at' => Carbon::parse($validated['return_date'])->setTimeFromTimeString(self::RETURN_TIME),
+            'borrow_at' => $borrowAt,
+            'return_at' => $returnAt,
             'reason' => $validated['reason'],
             'status' => LendingStatus::Pending,
         ]);
@@ -182,74 +205,139 @@ class LendingController extends Controller
                 'class' => $lending->user->profile?->schoolClass?->name ?? '-',
                 'item_name' => $lending->item->name,
                 'amount' => $lending->amount,
-                'loan_date' => $lending->borrow_at->format('d F Y'),
-                'return_date' => $lending->return_at->format('d F Y'),
+                'loan_date' => $lending->borrow_at->format('d F Y, H:i'),
+                'return_date' => $lending->return_at->format('d F Y, H:i'),
                 'claim_deadline' => $lending->borrow_at->format('d F Y'),
             ],
         ]);
     }
 
     /**
-     * Show the form for editing the specified resource.
+     * Halaman admin: daftar barang yang sudah diminta kembali oleh user
+     * dan menunggu konfirmasi admin (status return_requested).
      */
-    public function edit(string $id)
+    public function returnConfirmation(Request $request)
     {
-        $title = "ImmaLend - Edit Lending";
+        $search = trim((string) $request->query('search', ''));
+        $date = $this->parseDate($request->query('date'));
 
-        return view('lendings.edit', [
-            'title' => $title
-        ]);
-    }
-
-    /**
-     * Display the return confirmation page.
-     */
-    public function returnConfirmation()
-    {
-        $title = "ImmaLend - Return Confirmation";
+        $lendings = Lending::with(['user' => fn($query) => $query->withTrashed(), 'item.category'])
+            ->where('status', LendingStatus::ReturnRequested->value)
+            ->when($request->filled('category'), fn($query) => $query->whereHas(
+                'item.category',
+                fn($category) => $category->where('name', $request->query('category'))
+            ))
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->whereHas('user', fn($u) => $u->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('item', fn($i) => $i
+                            ->where('name', 'like', "%{$search}%")
+                            ->orWhere('code', 'like', "%{$search}%"));
+                });
+            })
+            ->when($date, fn($query) => $query->whereDate('return_requested_at', $date->toDateString()))
+            ->orderBy('return_requested_at')
+            ->paginate(8)
+            ->withQueryString();
 
         return view('admin.lendings.return-confirmation', [
-            'title' => $title
+            'title' => 'ImmaLend - Return Confirmation',
+            'lendings' => $lendings,
+            'categories' => Category::orderBy('name')->get(),
         ]);
     }
 
     /**
-     * Display the lending history page.
+     * Riwayat peminjaman semua user (admin).
      */
-    public function lendingHistory()
+    public function lendingHistory(Request $request)
     {
-        $title = "ImmaLend - Lending History";
+        $search = trim((string) $request->query('search', ''));
+
+        $lendings = Lending::with(['user' => fn($query) => $query->withTrashed(), 'item.category'])
+            ->history()
+            ->borrowedWithin($request->query('date'))
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->whereHas('user', fn($u) => $u->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('item', fn($i) => $i
+                            ->where('name', 'like', "%{$search}%")
+                            ->orWhere('code', 'like', "%{$search}%"));
+                });
+            })
+            ->latest('borrow_at')
+            ->paginate(10)
+            ->withQueryString();
+
+        // Peminjaman yang benar-benar terjadi (sudah disetujui).
+        $realStatuses = [
+            LendingStatus::Approved->value,
+            LendingStatus::ReturnRequested->value,
+            LendingStatus::Returned->value,
+        ];
 
         return view('admin.lendings.lending-history', [
-            'title' => $title
+            'title' => 'ImmaLend - Lending History',
+            'lendings' => $lendings,
+            'totalBorrowers' => Lending::whereIn('status', $realStatuses)->distinct()->count('user_id'),
+            'totalTransactions' => Lending::whereIn('status', $realStatuses)->count(),
         ]);
     }
 
     /**
-     * Display the lending history page for users.
+     * Riwayat peminjaman milik user yang login.
      */
-    public function userLendingHistory()
+    public function userLendingHistory(Request $request)
     {
-        $title = "ImmaLend - Lending History";
+        $search = trim((string) $request->query('search', ''));
+
+        $lendings = Lending::with('item.category')
+            ->where('user_id', $request->user()->id)
+            ->history()
+            ->statusFilter($request->query('status'))
+            ->borrowedWithin($request->query('date'))
+            ->when($search !== '', fn($query) => $query->whereHas('item', fn($i) => $i
+                ->where('name', 'like', "%{$search}%")
+                ->orWhere('code', 'like', "%{$search}%")))
+            ->latest('borrow_at')
+            ->paginate(10)
+            ->withQueryString();
 
         return view('public.lendings.lending-history', [
-            'title' => $title
+            'title' => 'ImmaLend - Borrowing History',
+            'lendings' => $lendings,
         ]);
     }
 
     /**
-     * Update the specified resource in storage.
+     * Pilihan jam di form peminjaman: 07:00 sampai 17:00, setiap 30 menit.
+     *
+     * @return list<string>
      */
-    public function update(Request $request, string $id)
+    private function timeSlots(): array
     {
-        return "Melakukan perubahan data peminjaman dengan ID: {$id}";
+        $slots = [];
+
+        for ($minutes = 7 * 60; $minutes <= 17 * 60; $minutes += 30) {
+            $slots[] = sprintf('%02d:%02d', intdiv($minutes, 60), $minutes % 60);
+        }
+
+        return $slots;
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Ubah teks tanggal dari filter menjadi Carbon. Kembalikan null kalau tidak valid.
      */
-    public function destroy(string $id)
+    private function parseDate(?string $value): ?Carbon
     {
-        return "Menghapus data peminjaman dengan ID: {$id}";
+        if (!$value) {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

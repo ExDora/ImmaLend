@@ -43,47 +43,63 @@
                 @endphp
 
                 <!-- TABS -->
+                @php
+                    // Pindah tab tetap membawa filter kategori, pencarian, dan tanggal.
+                    $keep = array_filter(request()->only(['category', 'search', 'date']));
+                @endphp
                 <div class="flex items-center gap-10 border-b border-slate-200 mt-6">
-                    <a href="{{ route('lendings.admin-index', ['status' => 'pending']) }}"
+                    <a href="{{ route('lendings.admin-index', $keep + ['status' => 'pending']) }}"
                         class="{{ $tabClass('pending') }}">Pending ({{ $pendingCount }})</a>
-                    <a href="{{ route('lendings.admin-index', ['status' => 'approved']) }}"
+                    <a href="{{ route('lendings.admin-index', $keep + ['status' => 'approved']) }}"
                         class="{{ $tabClass('approved') }}">Approved</a>
-                    <a href="{{ route('lendings.admin-index', ['status' => 'rejected']) }}"
+                    <a href="{{ route('lendings.admin-index', $keep + ['status' => 'rejected']) }}"
                         class="{{ $tabClass('rejected') }}">Rejected</a>
                 </div>
 
                 <!-- FILTERS -->
-                <div class="flex flex-col lg:flex-row lg:items-center gap-3 mt-6">
-                    <div
-                        class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-4 py-3 w-full lg:w-56">
-                        <span class="text-sm text-slate-400">All Categories</span>
-                        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                            stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-                        </svg>
-                    </div>
-                    <form action="{{ route('lendings.admin-index') }}" method="GET"
-                        class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-3 flex-1">
-                        <input type="hidden" name="status" value="{{ $tab }}">
+                <form method="GET" action="{{ route('lendings.admin-index') }}"
+                    class="flex flex-col lg:flex-row lg:items-center gap-3 mt-6">
+                    <input type="hidden" name="status" value="{{ $tab }}">
+
+                    <select name="category" onchange="this.form.submit()"
+                        class="bg-white border border-slate-200 rounded-xl px-4 py-3 w-full lg:w-56 text-sm text-slate-500 outline-none">
+                        <option value="">All Categories</option>
+                        @foreach ($categories as $category)
+                            <option value="{{ $category->name }}" @selected(request('category') === $category->name)>
+                                {{ $category->name === 'Room' ? 'Facilities' : $category->name }}
+                            </option>
+                        @endforeach
+                    </select>
+
+                    <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-3 flex-1">
                         <input type="text" name="search" value="{{ request('search') }}"
-                            placeholder="Select by student or item"
+                            placeholder="Search by student or item"
                             class="w-full text-sm text-slate-600 placeholder-slate-400 outline-none bg-transparent">
-                        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                            stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
-                        </svg>
-                    </form>
-                    <div
-                        class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-4 py-3 w-full lg:w-64">
-                        <span class="text-sm text-slate-400">Select date</span>
-                        <svg class="w-4 h-4 text-slate-400 shrink-0 ml-auto" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor" stroke-width="2">
+                        <button type="submit" aria-label="Search">
+                            <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="relative flex items-center bg-white border border-slate-200 rounded-xl w-full lg:w-64">
+                        <input type="text" name="date" value="{{ request('date') }}" placeholder="Select date"
+                            data-datepicker data-autosubmit
+                            class="w-full bg-transparent px-4 py-3 pr-10 text-sm text-slate-600 placeholder-slate-400 outline-none">
+                        <svg class="w-4 h-4 text-slate-400 shrink-0 absolute right-4 pointer-events-none" fill="none"
+                            viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M6.75 3v2.25M17.25 3v2.25M3.75 7.5h16.5M4.5 6h15a.75.75 0 01.75.75v13.5a.75.75 0 01-.75.75h-15a.75.75 0 01-.75-.75V6.75A.75.75 0 014.5 6z" />
                         </svg>
                     </div>
-                </div>
+
+                    @if (request()->hasAny(['category', 'search', 'date']))
+                        <a href="{{ route('lendings.admin-index', ['status' => $tab]) }}"
+                            class="text-sm font-semibold text-slate-500 hover:text-slate-700 underline whitespace-nowrap">Reset</a>
+                    @endif
+                </form>
 
                 <!-- TABLE -->
                 <div class="bg-white rounded-2xl border border-slate-100 shadow-sm mt-6 overflow-hidden">
@@ -122,9 +138,12 @@
                                     </td>
                                     <td class="px-6 py-4 align-top">
                                         <div class="flex items-center gap-3">
-                                            {{-- TODO: tampilkan foto barang setelah upload gambar di ItemController selesai
-                                            --}}
-                                            <div class="w-10 h-10 rounded-lg bg-slate-100 shrink-0"></div>
+                                            <div class="w-10 h-10 rounded-lg bg-slate-100 shrink-0 overflow-hidden">
+                                                @if ($lending->item->imageUrl())
+                                                    <img src="{{ $lending->item->imageUrl() }}" alt="{{ $lending->item->name }}"
+                                                        class="w-full h-full object-cover">
+                                                @endif
+                                            </div>
                                             <div>
                                                 <p class="font-medium text-slate-700 truncate max-w-[160px]">
                                                     {{ $lending->item->name }}
@@ -190,4 +209,6 @@
             </main>
         </div>
     </div>
+
+    @include('partials.datepicker-assets')
 @endsection

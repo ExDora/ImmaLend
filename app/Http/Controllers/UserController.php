@@ -69,12 +69,21 @@ class UserController extends Controller
     /**
      * Display the user profile page.
      */
-    public function profile()
+    public function profile(Request $request)
     {
-        $title = "ImmaLend - User Profile";
+        $user = $request->user()->load('profile.schoolClass');
+
+        // Admin punya halaman profil sederhana, user (student/teacher) punya data lengkap.
+        if ($user->isAdmin()) {
+            return view('admin.profile', [
+                'title' => 'ImmaLend - Admin Profile',
+                'user' => $user,
+            ]);
+        }
 
         return view('public.users.profile', [
-            'title' => $title
+            'title' => 'ImmaLend - User Profile',
+            'user' => $user,
         ]);
     }
 

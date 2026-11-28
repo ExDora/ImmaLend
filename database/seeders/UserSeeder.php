@@ -46,6 +46,9 @@ class UserSeeder extends Seeder
             $user->profile()->updateOrCreate([], [
                 'school_class_id' => $className ? SchoolClass::where('name', $className)->value('id') : null,
                 'nis' => $nis,
+                'nisn' => $nis ? '30' . str_pad($nis, 8, '0', STR_PAD_LEFT) : null,
+                'phone' => $nis ? '+62 812 0000 ' . $nis : null,
+                'address' => $nis ? 'Jl. Contoh No. ' . $nis . ', Pontianak' : null,
                 'city' => 'Pontianak',
             ]);
         }
